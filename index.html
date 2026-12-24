@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#081226" />
+  <title>冬日林中圣诞小屋 · 3D 实时交互漫游</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader">
+    <div class="loader-card">
+      <div class="loader-icon">🎄</div>
+      <div class="loader-title">冬日林中圣诞小屋 · 3D 实时场景</div>
+      <div class="loader-sub">正在加载透明落地窗木屋 + Tripo H3.5 雪人/驯鹿 + 雪松林海…</div>
+      <div class="progress-track"><div id="progress-bar"></div></div>
+      <div id="progress-text">初始化 WebGL 引擎…</div>
+    </div>
+  </div>
+
+  <!-- Top-Left Brand Badge -->
+  <header id="hud-header" class="glass hud-el">
+    <div class="brand-row">
+      <span class="badge-dot"></span>
+      <h1>冬日林中圣诞小屋</h1>
+      <span class="tag">Tripo H3.5 + Sculta + Blender</span>
+    </div>
+    <p class="subtitle desktop-hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击下方机位穿梭落地窗与雪地</p>
+    <p class="subtitle mobile-hint">单指旋转 · 双指缩放/平移 · 点击底部切换机位</p>
+  </header>
+
+  <!-- Top-Right Control Panel -->
+  <aside id="hud-controls" class="glass hud-el">
+    <div class="panel-head" id="panel-head-toggle">
+      <span>⚙️ 氛围控制</span>
+      <button id="btn-collapse" class="icon-btn" title="收起/展开面板">▾</button>
+    </div>
+    <div id="panel-body">
+      <div class="ctrl-group">
+        <label>冬夜氛围模式</label>
+        <div class="seg-row" id="mood-buttons">
+          <button data-mood="twilight" class="seg-btn active">🌙 蓝调月夜</button>
+          <button data-mood="aurora" class="seg-btn">🌌 极光幻夜</button>
+          <button data-mood="cozy" class="seg-btn">🕯️ 暖金平安夜</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="slider-head">
+          <label for="slider-snow">❄️ 飘雪密度</label>
+          <span id="val-snow">100%</span>
+        </div>
+        <input id="slider-snow" type="range" min="0" max="200" value="100" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="slider-head">
+          <label for="slider-bloom">✨ 暖光辉光 (Bloom)</label>
+          <span id="val-bloom">60%</span>
+        </div>
+        <input id="slider-bloom" type="range" min="0" max="150" value="60" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="slider-head">
+          <label for="slider-fire">🔥 室内壁炉与暖光</label>
+          <span id="val-fire">100%</span>
+        </div>
+        <input id="slider-fire" type="range" min="20" max="180" value="100" />
+      </div>
+
+      <div class="toggle-grid">
+        <button id="btn-orbit" class="pill-btn">🔄 自动环绕</button>
+        <button id="btn-smoke" class="pill-btn active">💨 烟囱炊烟</button>
+        <button id="btn-gallery" class="pill-btn">🖼️ OptiX 大片</button>
+        <button id="btn-shot" class="pill-btn">📸 实时截屏</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Camera Preset Dock -->
+  <nav id="hud-dock" class="glass hud-el" aria-label="相机机位切换">
+    <button data-cam="hero" class="cam-btn active">🏔️ 全景主视角</button>
+    <button data-cam="window" class="cam-btn">🪟 落地窗看壁炉</button>
+    <button data-cam="snowman" class="cam-btn">⛄ 雪人与圣诞树</button>
+    <button data-cam="reindeer" class="cam-btn">🦌 驯鹿与石烟囱</button>
+    <button data-cam="aerial" class="cam-btn">🦅 雪林俯瞰</button>
+  </nav>
+
+  <!-- Floating Minimal HUD Toggle -->
+  <button id="btn-hide-hud" class="glass" title="纯净模式 (快捷键 H)">👁️ 纯净</button>
+
+  <!-- OptiX 1080p Gallery Modal (Lazy Loaded!) -->
+  <div id="gallery-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-close-bg"></div>
+    <div class="modal-card glass">
+      <div class="modal-head">
+        <div>
+          <h2>RTX 5070 Ti · Cycles OptiX 1080p 渲染成片</h2>
+          <p>离线路径追踪电影静帧 vs 实时 WebGL 交互漫游</p>
+        </div>
+        <button id="btn-close-gallery" class="icon-btn">✕</button>
+      </div>
+      <div class="gallery-tabs">
+        <button data-img="./gallery/hero.png" class="gtab active">全景主视角</button>
+        <button data-img="./gallery/closeup.png" class="gtab">雪人与落地窗</button>
+        <button data-img="./gallery/right.png" class="gtab">驯鹿与石烟囱</button>
+      </div>
+      <div class="gallery-stage">
+        <img id="gallery-img" alt="Cycles OptiX Render" loading="lazy" />
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
