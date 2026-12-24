@@ -676,9 +676,10 @@ class ChristmasSoundEngine {
     this.fireStarted = false;
 
     this.audio = new Audio();
-    this.audio.preload = 'auto';
+    // Slimming: don't download the multi-MB first track on page load.
+    // The src is only set when playback actually starts (first tap / play).
+    this.audio.preload = 'none';
     this.audio.volume = this.volume;
-    this.audio.src = CHRISTMAS_TRACKS[0].src;
     this.audio.addEventListener('ended', () => {
       if (this.bgmPlaying) this.nextTrack(true);
     });
@@ -749,6 +750,12 @@ class ChristmasSoundEngine {
   }
   getCurrentTrack() {
     return CHRISTMAS_TRACKS[this.trackIdx];
+  }
+  ensureTrackSrc() {
+    if (!this.audio.getAttribute('src')) {
+      this.audio.preload = 'auto';
+      this.audio.src = CHRISTMAS_TRACKS[this.trackIdx].src;
+    }
   }
   loadTrack(idx, autoPlay = true) {
     this.trackIdx = ((idx % CHRISTMAS_TRACKS.length) + CHRISTMAS_TRACKS.length) % CHRISTMAS_TRACKS.length;
@@ -844,6 +851,7 @@ class ChristmasSoundEngine {
   }
   startMusicBox() {
     this.bgmPlaying = true;
+    this.ensureTrackSrc();
     this.audio.volume = this.volume;
     this.audio.play().catch(() => {});
     this.ensure();
@@ -859,12 +867,14 @@ class ChristmasSoundEngine {
   }
 }
 const sound = new ChristmasSoundEngine();
-// Default ON: start real studio Christmas soundtrack (auto-unlocks seamlessly on first click/tap if browser blocks pre-gesture autoplay!)
-sound.startMusicBox();
+// Default ON intent, but the track file is only downloaded on the first
+// click/tap (autoplay is blocked before a gesture anyway, so nothing is lost).
+sound.bgmPlaying = true;
 const unlockAudioOnce = () => {
   if (sound.bgmPlaying) {
     sound.ensure();
     if (sound.audio.paused) {
+      sound.ensureTrackSrc();
       sound.audio.play().catch(() => {});
     }
   }
@@ -3267,6 +3277,14 @@ if (btnCardShare) {
 // 12D. Interactive 3D Christmas Tree Wish & Guestbook System (Shared + Persistent!)
 // =====================================================================
 const WISH_LOCAL_KEY = 'christmas_tree_wishes_v1';
+// Shared guestbook API (EdgeOne Pages Function + KV, see functions/api/wishes.js).
+// On the EdgeOne mirror the API is same-origin. On the GitHub Pages mirror it
+// must point at the EdgeOne domain: fill WISH_API_REMOTE once that domain is
+// known, e.g. 'https://christmas-cabin-3d.edgeone.app/api/wishes'.
+const WISH_API_REMOTE = '';
+const WISH_API = (location.hostname.endsWith('.github.io') && WISH_API_REMOTE)
+  ? WISH_API_REMOTE
+  : './api/wishes';
 const ORN_EMOJI = { apple: '🍎', star: '⭐', stocking: '🧦', snowflake: '❄️' };
 const DEFAULT_WISHES = [
   { id: 'seed-1', name: '饥饿状态的食物', message: '欢迎来到我的冬日林中圣诞小屋！推门进来喝杯热咖啡、吃顿圣诞大餐，愿新的一年胃暖心暖、万事顺意！', ornament: 'apple', createdAt: '2026-12-24 20:00' },
@@ -3370,13 +3388,57 @@ function renderWishWall() {
   build3DTreeWishOrnaments();
 }
 
-async function loadTreeWishes() {
+function readLocalWishes() {
   try {
-    const resp = await fetch('./api/wishes', { cache: 'no-store' });
+    const saved = JSON.parse(localStorage.getItem(WISH_LOCAL_KEY) || 'null');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+async function postWishToServer(wish) {
+  const resp = await fetch(WISH_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: wish.name,
+      message: wish.message,
+      ornament: wish.ornament,
+      clientId: wish.id,
+    }),
+  });
+  if (!resp.ok) return null;
+  const data = await resp.json();
+  return data && Array.isArray(data.wishes) ? data.wishes : null;
+}
+
+let wishSyncInFlight = false;
+async function loadTreeWishes() {
+  const localWishes = readLocalWishes();
+  try {
+    const resp = await fetch(WISH_API, { cache: 'no-store' });
     if (resp.ok) {
       const data = await resp.json();
       if (data && Array.isArray(data.wishes)) {
         treeWishes = data.wishes;
+        // Auto-upload wishes written earlier while only local storage existed
+        // (excluding seeds and anything the server already has). The server
+        // dedupes by clientId, so re-uploads cannot create duplicates.
+        const serverIds = new Set(treeWishes.map((w) => w.id));
+        const localOnly = localWishes.filter(
+          (w) => w && w.id && !String(w.id).startsWith('seed-') && !serverIds.has(w.id) && w.message
+        );
+        if (localOnly.length > 0 && !wishSyncInFlight) {
+          wishSyncInFlight = true;
+          try {
+            for (const wish of localOnly) {
+              const updated = await postWishToServer(wish);
+              if (updated) treeWishes = updated;
+            }
+          } catch {}
+          wishSyncInFlight = false;
+        }
         try { localStorage.setItem(WISH_LOCAL_KEY, JSON.stringify(treeWishes)); } catch {}
         renderWishWall();
         return;
@@ -3384,12 +3446,7 @@ async function loadTreeWishes() {
     }
   } catch {}
   // Seamless fallback for static/offline hosting (e.g. GitHub Pages)
-  try {
-    const saved = JSON.parse(localStorage.getItem(WISH_LOCAL_KEY) || 'null');
-    treeWishes = Array.isArray(saved) && saved.length > 0 ? saved : [...DEFAULT_WISHES];
-  } catch {
-    treeWishes = [...DEFAULT_WISHES];
-  }
+  treeWishes = localWishes.length > 0 ? localWishes : [...DEFAULT_WISHES];
   renderWishWall();
 }
 
@@ -3431,19 +3488,15 @@ if (wishForm) {
     const message = (wishMsgInput?.value || '').trim().slice(0, 120);
     if (!message) return;
 
+    const clientId = `wish-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     let savedViaServer = false;
     try {
-      const resp = await fetch('./api/wishes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, message, ornament: selectedWishOrnament }),
+      const updated = await postWishToServer({
+        id: clientId, name, message, ornament: selectedWishOrnament,
       });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && Array.isArray(data.wishes)) {
-          treeWishes = data.wishes;
-          savedViaServer = true;
-        }
+      if (updated) {
+        treeWishes = updated;
+        savedViaServer = true;
       }
     } catch {}
 
@@ -3451,7 +3504,7 @@ if (wishForm) {
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       const createdAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      treeWishes.unshift({ id: `local-${Date.now()}`, name, message, ornament: selectedWishOrnament, createdAt });
+      treeWishes.unshift({ id: clientId, name, message, ornament: selectedWishOrnament, createdAt });
     }
     try { localStorage.setItem(WISH_LOCAL_KEY, JSON.stringify(treeWishes)); } catch {}
 
@@ -3460,7 +3513,11 @@ if (wishForm) {
     sound.playSparkle();
     sound.playBell(880.0, 0.5, 0.06);
     launchChristmasFirework(new THREE.Vector3(-5.65, 9.8, 2.05), 0.72);
-    showToast(`🎄 ${name} 的心愿已挂上 9 米圣诞树！(${ORN_EMOJI[selectedWishOrnament] || '⭐'})`, 4000);
+    if (savedViaServer) {
+      showToast(`🎄 ${name} 的心愿已挂上 9 米圣诞树！(${ORN_EMOJI[selectedWishOrnament] || '⭐'})`, 4000);
+    } else {
+      showToast(`🎄 ${name} 的心愿仅保存在本机，联网后打开会自动补传`, 4600);
+    }
   });
 }
 
