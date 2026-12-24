@@ -38,18 +38,18 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1730);
 scene.fog = new THREE.FogExp2(0x0e1c38, 0.0175);
 
-// 3. Camera & Smooth OrbitControls (slightly wider FOV on portrait phone screens!)
-const initFov = window.innerWidth < window.innerHeight ? 58 : 44;
+// 3. Camera & Smooth OrbitControls (wider FOV on portrait phones so Giant Tree + Train fit!)
+const initFov = window.innerWidth < window.innerHeight ? 60 : 45;
 const camera = new THREE.PerspectiveCamera(initFov, window.innerWidth / window.innerHeight, 0.1, 220);
-camera.position.set(-4.6, 2.55, 15.4);
+camera.position.set(-5.4, 3.85, 22.6);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0.05, 2.45, 0.5);
+controls.target.set(-0.45, 3.65, 1.80);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.maxPolarAngle = Math.PI * 0.492; // Never clip underground!
 controls.minDistance = 2.2;
-controls.maxDistance = 36.0;
+controls.maxDistance = 44.0;
 controls.autoRotate = false;
 controls.autoRotateSpeed = 0.55;
 controls.update();
@@ -283,13 +283,36 @@ addWarmPoint('leftRoom',   0xff8828, 12.0, 11, -1.25, 1.95, -0.35);
 addWarmPoint('atticLoft',  0xff9030, 11.0,  9,  0.00, 3.50, -0.05);
 // Warm window spill onto snow porch
 addWarmPoint('windowSpill',0xff8828, 15.0, 14,  1.08, 1.65,  2.10);
-// Porch Hanging Lantern + Yard Lamp Post + Christmas Tree + Reindeer/Snowman Rim
+// Porch Hanging Lantern + Yard Lamp Post + Giant 9.2m Christmas Tree + Reindeer/Snowman Rim + Station
 addWarmPoint('porchLamp',  0xff9e38, 11.0, 10, -0.10, 2.16,  2.62);
 addWarmPoint('yardLamp',   0xffaa44, 24.0, 16,  2.55, 3.32,  6.45);
-addWarmPoint('xtreeLow',   0xffaa3c,  9.5,  9, -4.05, 1.35,  2.55);
-addWarmPoint('xtreeStar',  0xffcc58,  7.0,  8, -4.25, 4.10,  2.20);
-addWarmPoint('snowmanRim', 0xffb456,  5.5,  8, -2.85, 1.85,  6.25);
-addWarmPoint('reindeerRim',0xffa644,  7.5,  9,  2.25, 2.25,  5.05);
+addWarmPoint('xtreeLow',   0xffaa3c, 18.0, 14, -4.65, 2.20,  3.65);
+addWarmPoint('xtreeMid',   0xffb648, 16.0, 13, -6.20, 5.20,  3.10);
+addWarmPoint('xtreeStar',  0xffcc58, 18.0, 14, -5.65, 9.65,  2.05);
+addWarmPoint('stationLamp',0xffa038, 14.0, 12, -10.85, 2.20,  7.75);
+addWarmPoint('snowmanRim', 0xffb456,  6.5,  8, -2.85, 1.85,  6.25);
+addWarmPoint('reindeerRim',0xffa644,  8.5,  9,  2.25, 2.25,  5.05);
+
+// Polar Express Dynamic Moving Train State (Circular Track: Blender (-0.5,-1.2) -> Three.js (-0.5, +1.2), R=10.6!)
+const TRACK_CX = -0.5;
+const TRACK_CZ =  1.2;
+const TRACK_R  = 10.6;
+const TRACK_Y  = 0.28;
+const TRAIN_OFFSETS_DEG = [0.0, 15.8, 31.8, 50.8]; // Loco, Tender, Coach 1, Coach 2 behind Loco!
+let trainTheta = THREE.MathUtils.degToRad(-78.0);
+let trainRunning = true;
+let followTrain = false;
+const trainCars = [null, null, null, null];
+
+// Live Headlight SpotLight & Coach Glow Light that ride with the Polar Express!
+const trainHeadlight = new THREE.SpotLight(0xffcb68, 55.0, 24.0, Math.PI * 0.23, 0.55, 1.35);
+const trainHeadTarget = new THREE.Object3D();
+scene.add(trainHeadlight);
+scene.add(trainHeadTarget);
+trainHeadlight.target = trainHeadTarget;
+
+const trainCoachLight = new THREE.PointLight(0xffa038, 16.0, 12.0, 1.5);
+scene.add(trainCoachLight);
 
 // =====================================================================
 // 8. Load Draco-Compressed Web GLB & Enhance Materials Live
@@ -400,6 +423,19 @@ gltfLoader.load(
         } else if (nm.includes('Interior_EdisonBulb')) {
           m.emissive = new THREE.Color(0xffb84a);
           m.emissiveIntensity = 3.2;
+        } else if (nm.includes('Train_WarmGlow')) {
+          m.emissive = new THREE.Color(0xffb848);
+          m.emissiveIntensity = 3.2;
+          obj.castShadow = false;
+        } else if (nm.includes('Frozen_Pond_Ice')) {
+          return new THREE.MeshPhysicalMaterial({
+            color: 0x2a486e,
+            roughness: 0.04,
+            metalness: 0.22,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.03,
+            reflectivity: 1.0,
+          });
         } else if (nm.includes('Winter_Moon_Glow')) {
           m.emissive = new THREE.Color(0xeef5ff);
           m.emissiveIntensity = 2.4;
@@ -410,6 +446,12 @@ gltfLoader.load(
       });
 
       obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
+    });
+
+    // Grab named Polar Express train car roots for live real-time circular track animation!
+    ['TRAIN_CAR_0_LOCO', 'TRAIN_CAR_1_TENDER', 'TRAIN_CAR_2_COACH1', 'TRAIN_CAR_3_COACH2'].forEach((cname, idx) => {
+      const node = root.getObjectByName(cname);
+      if (node) trainCars[idx] = node;
     });
 
     scene.add(root);
@@ -481,19 +523,44 @@ for (let i = 0; i < 28; i++) {
   smokePuffs.push(sp);
 }
 
+// Live Animated Rising Steam Puffs from the Moving Polar Express Locomotive Smokestack!
+const trainSteamPuffs = [];
+const steamTex = makeSoftCircleSprite('rgba(235,244,255,1)', 'rgba(180,205,235,0)');
+for (let i = 0; i < 22; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: steamTex,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  }));
+  sp.userData = { age: i / 22, life: 1.9 + Math.random() * 0.6, vx: 0, vy: 0, vz: 0, active: false };
+  smokeGroup.add(sp);
+  trainSteamPuffs.push(sp);
+}
+
 // =====================================================================
 // 11. Smooth Cinematic Camera Presets & Transitions
 // =====================================================================
 const CAM_PRESETS = {
-  hero:     { pos: new THREE.Vector3(-4.6, 2.55, 15.4),  target: new THREE.Vector3(0.05, 2.45, 0.50) },
-  window:   { pos: new THREE.Vector3(0.55, 1.78, 5.15),  target: new THREE.Vector3(1.18, 1.48, -0.95) },
-  snowman:  { pos: new THREE.Vector3(-4.2, 1.76, 9.25),  target: new THREE.Vector3(-1.35, 1.62, 2.55) },
-  reindeer: { pos: new THREE.Vector3(8.1,  2.42, 10.5),  target: new THREE.Vector3(0.55, 2.05, 1.25) },
-  aerial:   { pos: new THREE.Vector3(-11.8, 11.4, 18.2), target: new THREE.Vector3(0.0,  2.20, 0.0) },
+  hero:     { pos: new THREE.Vector3(-5.4,  3.85, 22.6), target: new THREE.Vector3(-0.45, 3.65,  1.80) },
+  tree:     { pos: new THREE.Vector3(-11.2, 3.60, 14.5), target: new THREE.Vector3(-5.65, 4.65,  2.05) },
+  window:   { pos: new THREE.Vector3( 0.55, 1.78,  5.15), target: new THREE.Vector3( 1.18, 1.48, -0.95) },
+  snowman:  { pos: new THREE.Vector3(-4.2,  1.76,  9.25), target: new THREE.Vector3(-1.35, 1.62,  2.55) },
+  reindeer: { pos: new THREE.Vector3( 8.8,  2.65, 11.8),  target: new THREE.Vector3( 0.45, 2.05,  1.35) },
+  aerial:   { pos: new THREE.Vector3(-14.5, 14.2, 22.8),  target: new THREE.Vector3(-0.5,  2.40,  1.00) },
 };
 
 let camAnim = null;
 function flyToPreset(key) {
+  document.querySelectorAll('.cam-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === key);
+  });
+  if (key === 'train') {
+    followTrain = true;
+    camAnim = null;
+    return;
+  }
+  followTrain = false;
   const p = CAM_PRESETS[key];
   if (!p) return;
   camAnim = {
@@ -504,14 +571,12 @@ function flyToPreset(key) {
     t: 0,
     duration: 1.35,
   };
-  document.querySelectorAll('.cam-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.cam === key);
-  });
 }
 
-// Cancel camera flight immediately if user drags manually
+// Cancel camera flight / train tracking if user drags manually
 controls.addEventListener('start', () => {
   camAnim = null;
+  followTrain = false;
 });
 
 // =====================================================================
@@ -590,6 +655,15 @@ sliderFire.addEventListener('input', () => {
 });
 
 // Toggle buttons
+const btnTrain = document.getElementById('btn-train');
+if (btnTrain) {
+  btnTrain.addEventListener('click', () => {
+    trainRunning = !trainRunning;
+    btnTrain.classList.toggle('active', trainRunning);
+    btnTrain.textContent = trainRunning ? '🚂 列车运行' : '🚂 列车已停';
+  });
+}
+
 const btnOrbit = document.getElementById('btn-orbit');
 btnOrbit.addEventListener('click', () => {
   controls.autoRotate = !controls.autoRotate;
@@ -643,7 +717,7 @@ document.getElementById('btn-shot').addEventListener('click', () => {
 // OptiX Render Gallery Modal
 const galleryModal = document.getElementById('gallery-modal');
 const galleryImg = document.getElementById('gallery-img');
-let currentGallerySrc = './gallery/hero.png';
+let currentGallerySrc = './gallery/polar_hero.png';
 document.getElementById('btn-gallery').addEventListener('click', () => {
   if (!galleryImg.src) galleryImg.src = currentGallerySrc;
   galleryModal.classList.remove('hidden');
@@ -726,6 +800,78 @@ function animate() {
       if (pos[idx + 0] > 18) pos[idx + 0] = -16;
     }
     snowGeo.attributes.position.needsUpdate = true;
+  }
+
+  // Live Polar Express Circular Railway Animation + Sweeping Headlight + Moving Steam Puffs!
+  if (trainCars[0]) {
+    if (trainRunning) {
+      trainTheta -= dt * 0.24; // Smooth majestic Polar Express cruise (~26s per full village loop!)
+    }
+    for (let i = 0; i < 4; i++) {
+      const car = trainCars[i];
+      if (!car) continue;
+      const th = trainTheta + THREE.MathUtils.degToRad(TRAIN_OFFSETS_DEG[i]);
+      car.position.set(
+        TRACK_CX + TRACK_R * Math.cos(th),
+        TRACK_Y,
+        TRACK_CZ - TRACK_R * Math.sin(th)
+      );
+      car.rotation.set(0, th - Math.PI * 0.5, 0);
+    }
+
+    // Update live sweeping golden headlight beam & warm coach glow!
+    const loco = trainCars[0];
+    const dirX = Math.cos(loco.rotation.y);
+    const dirZ = -Math.sin(loco.rotation.y);
+    trainHeadlight.position.set(loco.position.x + dirX * 1.62, loco.position.y + 1.24, loco.position.z + dirZ * 1.62);
+    trainHeadTarget.position.set(loco.position.x + dirX * 8.5, 0.35, loco.position.z + dirZ * 8.5);
+    if (trainCars[2]) {
+      trainCoachLight.position.set(trainCars[2].position.x, trainCars[2].position.y + 1.4, trainCars[2].position.z);
+    }
+
+    // Puff billowing white steam from the moving locomotive's smokestack!
+    if (smokeGroup.visible) {
+      const stackX = loco.position.x + dirX * 1.16;
+      const stackY = loco.position.y + 2.18;
+      const stackZ = loco.position.z + dirZ * 1.16;
+      for (const sp of trainSteamPuffs) {
+        sp.userData.age += dt / sp.userData.life;
+        if (sp.userData.age >= 1.0 || !sp.userData.active) {
+          sp.userData.age = sp.userData.age % 1.0;
+          sp.userData.active = true;
+          sp.position.set(stackX, stackY, stackZ);
+          sp.userData.vx = -dirX * 0.6 + (Math.random() - 0.5) * 0.35;
+          sp.userData.vy = 1.45 + Math.random() * 0.45;
+          sp.userData.vz = -dirZ * 0.6 + (Math.random() - 0.5) * 0.35;
+        } else {
+          sp.position.x += sp.userData.vx * dt;
+          sp.position.y += sp.userData.vy * dt;
+          sp.position.z += sp.userData.vz * dt;
+        }
+        const p = sp.userData.age;
+        const sc = 0.32 + p * 1.45;
+        sp.scale.set(sc, sc * 0.88, 1);
+        sp.material.opacity = Math.sin(p * Math.PI) * 0.34;
+      }
+    }
+
+    // Smooth cinematic train-following camera when "🚂 追随极地特快" is active!
+    if (followTrain) {
+      const radOutX = Math.cos(trainTheta);
+      const radOutZ = -Math.sin(trainTheta);
+      const desiredPos = new THREE.Vector3(
+        loco.position.x + radOutX * 4.8 + dirX * 4.2,
+        2.35,
+        loco.position.z + radOutZ * 4.8 + dirZ * 4.2
+      );
+      const desiredTgt = new THREE.Vector3(
+        loco.position.x - dirX * 1.2,
+        1.45,
+        loco.position.z - dirZ * 1.2
+      );
+      camera.position.lerp(desiredPos, 1 - Math.exp(-3.2 * dt));
+      controls.target.lerp(desiredTgt, 1 - Math.exp(-4.0 * dt));
+    }
   }
 
   // Live Animated Rising Chimney Smoke from (2.52, 6.08, -1.15)

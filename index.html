@@ -82,8 +82,9 @@
       </div>
 
       <div class="toggle-grid">
+        <button id="btn-train" class="pill-btn active">🚂 列车运行</button>
         <button id="btn-orbit" class="pill-btn">🔄 自动环绕</button>
-        <button id="btn-smoke" class="pill-btn active">💨 烟囱炊烟</button>
+        <button id="btn-smoke" class="pill-btn active">💨 炊烟蒸汽</button>
         <button id="btn-gallery" class="pill-btn">🖼️ OptiX 大片</button>
         <button id="btn-shot" class="pill-btn">📸 实时截屏</button>
       </div>
@@ -92,10 +93,12 @@
 
   <!-- Bottom Camera Preset Dock -->
   <nav id="hud-dock" class="glass hud-el" aria-label="相机机位切换">
-    <button data-cam="hero" class="cam-btn active">🏔️ 全景主视角</button>
-    <button data-cam="window" class="cam-btn">🪟 落地窗看壁炉</button>
-    <button data-cam="snowman" class="cam-btn">⛄ 雪人与圣诞树</button>
-    <button data-cam="reindeer" class="cam-btn">🦌 驯鹿与石烟囱</button>
+    <button data-cam="hero" class="cam-btn active">🏔️ 全景小镇</button>
+    <button data-cam="train" class="cam-btn">🚂 追随极地特快</button>
+    <button data-cam="tree" class="cam-btn">🎄 巨型圣诞树</button>
+    <button data-cam="window" class="cam-btn">🪟 落地窗壁炉</button>
+    <button data-cam="snowman" class="cam-btn">⛄ 雪人近景</button>
+    <button data-cam="reindeer" class="cam-btn">🦌 驯鹿烟囱</button>
     <button data-cam="aerial" class="cam-btn">🦅 雪林俯瞰</button>
   </nav>
 
@@ -114,7 +117,8 @@
         <button id="btn-close-gallery" class="icon-btn">✕</button>
       </div>
       <div class="gallery-tabs">
-        <button data-img="./gallery/hero.png" class="gtab active">全景主视角</button>
+        <button data-img="./gallery/polar_hero.png" class="gtab active">极地特快全景</button>
+        <button data-img="./gallery/polar_train.png" class="gtab">蒸汽火车特写</button>
         <button data-img="./gallery/closeup.png" class="gtab">雪人与落地窗</button>
         <button data-img="./gallery/right.png" class="gtab">驯鹿与石烟囱</button>
       </div>
