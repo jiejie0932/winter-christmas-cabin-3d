@@ -1,8 +1,10 @@
 // =====================================================================
-// Shared Christmas Tree Wish Guestbook API (EdgeOne Pages Functions)
+// Shared Christmas Tree Wish Guestbook API
+// (EdgeOne Pages Functions + Cloudflare Pages Functions)
 // Route: functions/api/wishes.js -> /api/wishes
-// Storage: KV namespace bound in the EdgeOne console with variable name
-//          `wishes_kv` (injected as a bare global by the edge runtime).
+// Storage: KV namespace bound with variable name `wishes_kv`. EdgeOne
+//          injects it as a bare global; Cloudflare passes it as
+//          context.env.wishes_kv.
 // =====================================================================
 
 const KV_KEY = 'wishes_v1';
@@ -45,9 +47,11 @@ function jsonResponse(request, status, payload) {
   });
 }
 
-function getKv() {
-  // Bare global injected by EdgeOne when the namespace is bound.
-  return typeof wishes_kv !== 'undefined' ? wishes_kv : null;
+function getKv(env) {
+  // EdgeOne injects the bound namespace as a bare global; Cloudflare
+  // passes it on context.env. Prefer whichever is present.
+  if (typeof wishes_kv !== 'undefined' && wishes_kv) return wishes_kv;
+  return (env && env.wishes_kv) || null;
 }
 
 async function readUserWishes(kv) {
@@ -72,7 +76,7 @@ function sanitizeClientId(value) {
   return id.length > 0 && id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
 }
 
-export async function onRequest({ request }) {
+export async function onRequest({ request, env }) {
   if (request.method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
@@ -84,7 +88,7 @@ export async function onRequest({ request }) {
     return jsonResponse(request, 405, { error: 'method_not_allowed' });
   }
 
-  const kv = getKv();
+  const kv = getKv(env);
   if (!kv) {
     return jsonResponse(request, 503, { error: 'kv_not_bound' });
   }
