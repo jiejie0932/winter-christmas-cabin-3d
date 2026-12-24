@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#081226" />
-  <title>冬日林中圣诞小屋 · 3D 实时交互漫游</title>
-  <link rel="stylesheet" href="./style.css" />
+  <title>饥饿状态的食物 · 冬日林中圣诞小屋 3D 漫游</title>
+  <link rel="stylesheet" href="./style.css?v=20261224v14" />
   <script type="importmap">
     {
       "imports": {
@@ -19,12 +19,15 @@
 <body>
   <div id="canvas-wrap"></div>
 
+  <!-- 3D Spatial Floating Interactive Hotspots (GitHub Three.js Showcase Style) -->
+  <div id="hotspot-layer" class="hud-el" aria-label="3D 空间交互标记"></div>
+
   <!-- Loading Overlay -->
   <div id="loader">
     <div class="loader-card">
       <div class="loader-icon">🎄</div>
-      <div class="loader-title">冬日林中圣诞小屋 · 3D 实时场景</div>
-      <div class="loader-sub">正在加载透明落地窗木屋 + Tripo H3.5 雪人/驯鹿 + 雪松林海…</div>
+      <div class="loader-title">饥饿状态的食物 · 冬日圣诞小屋</div>
+      <div class="loader-sub">正在加载可推门木屋 + 落地窗圣诞大餐 + 极地特快 + 9米圣诞树…</div>
       <div class="progress-track"><div id="progress-bar"></div></div>
       <div id="progress-text">初始化 WebGL 引擎…</div>
     </div>
@@ -34,26 +37,30 @@
   <header id="hud-header" class="glass hud-el">
     <div class="brand-row">
       <span class="badge-dot"></span>
-      <h1>冬日林中圣诞小屋</h1>
-      <span class="tag">Tripo H3.5 + Sculta + Blender</span>
+      <h1>饥饿状态的食物 · 圣诞小屋</h1>
+      <button id="btn-guest-badge" class="guest-chip" title="点击修改来客名字">🎁 致：<span id="hud-guest-name">亲爱的朋友</span> ✏️</button>
+      <button id="btn-back-hero" class="guest-chip escape-chip hidden" title="一键退回雪夜全景 (快捷键 Space)">🏔️ 退回全景</button>
     </div>
-    <p class="subtitle desktop-hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击下方机位穿梭落地窗与雪地</p>
-    <p class="subtitle mobile-hint">单指旋转 · 双指缩放/平移 · 点击底部切换机位</p>
+    <p class="subtitle desktop-hint">左键旋转 · 右键平移 · WASD 自由漫步 · ←/→ 秒切视角 · 双击/空格退回全景</p>
+    <p class="subtitle mobile-hint">单指旋转 · 双指平移缩放 · 点 ◀/▶ 或 3D 标记丝滑切视角</p>
   </header>
 
   <!-- Top-Right Control Panel -->
   <aside id="hud-controls" class="glass hud-el">
     <div class="panel-head" id="panel-head-toggle">
-      <span>⚙️ 氛围控制</span>
-      <button id="btn-collapse" class="icon-btn" title="收起/展开面板">▾</button>
+      <span>⚙️ 氛围与互动</span>
+      <div class="head-btns">
+        <button id="btn-hide-hud-inline" class="icon-btn" title="纯净视图 (快捷键 H)">👁️</button>
+        <button id="btn-collapse" class="icon-btn" title="收起/展开面板">▾</button>
+      </div>
     </div>
     <div id="panel-body">
       <div class="ctrl-group">
         <label>冬夜氛围模式</label>
         <div class="seg-row" id="mood-buttons">
-          <button data-mood="twilight" class="seg-btn active">🌙 蓝调月夜</button>
+          <button data-mood="twilight" class="seg-btn">🌙 蓝调月夜</button>
           <button data-mood="aurora" class="seg-btn">🌌 极光幻夜</button>
-          <button data-mood="cozy" class="seg-btn">🕯️ 暖金平安夜</button>
+          <button data-mood="cozy" class="seg-btn active">🕯️ 暖金平安夜</button>
         </div>
       </div>
 
@@ -68,9 +75,9 @@
       <div class="ctrl-group">
         <div class="slider-head">
           <label for="slider-bloom">✨ 暖光辉光 (Bloom)</label>
-          <span id="val-bloom">60%</span>
+          <span id="val-bloom">18%</span>
         </div>
-        <input id="slider-bloom" type="range" min="0" max="150" value="60" />
+        <input id="slider-bloom" type="range" min="0" max="150" value="18" />
       </div>
 
       <div class="ctrl-group">
@@ -82,28 +89,202 @@
       </div>
 
       <div class="toggle-grid">
+        <button id="btn-tour" class="pill-btn tour-accent">🎬 沉浸巡礼</button>
+        <button id="btn-firework" class="pill-btn tour-accent">🎆 放圣诞烟花</button>
+        <button id="btn-wish-tree" class="pill-btn tour-accent">🎄 圣诞树留言</button>
+        <button id="btn-card" class="pill-btn">💌 餐桌贺卡</button>
+        <button id="btn-door" class="pill-btn">🚪 推开大门</button>
+        <button id="btn-cutaway" class="pill-btn">🏠 透视屋内</button>
+        <button id="btn-hotspots" class="pill-btn active">📍 空间标记</button>
         <button id="btn-train" class="pill-btn active">🚂 列车运行</button>
         <button id="btn-orbit" class="pill-btn">🔄 自动环绕</button>
         <button id="btn-smoke" class="pill-btn active">💨 炊烟蒸汽</button>
         <button id="btn-gallery" class="pill-btn">🖼️ OptiX 大片</button>
-        <button id="btn-shot" class="pill-btn">📸 实时截屏</button>
+        <button id="btn-shot" class="pill-btn">📸 高清截屏</button>
       </div>
     </div>
   </aside>
 
-  <!-- Bottom Camera Preset Dock -->
+  <!-- Guided Cinematic Story Tour Caption Bar -->
+  <div id="tour-caption" class="glass hidden" aria-live="polite">
+    <div class="tour-meta">
+      <span id="tour-step-badge" class="tour-badge">1 / 6</span>
+      <span id="tour-title">雪夜小镇全景</span>
+      <button id="btn-stop-tour" class="icon-btn" title="退出自动巡礼">✕</button>
+    </div>
+    <p id="tour-desc"></p>
+  </div>
+
+  <!-- Floating Mini Christmas Vinyl Music Player (Bottom-Left) -->
+  <div id="music-dock" class="glass hud-el playing" aria-label="圣诞音乐播放器">
+    <div class="vinyl-wrap" id="btn-bgm" title="播放 / 暂停圣诞音乐">
+      <div class="vinyl-disc">
+        <span class="vinyl-center">🎄</span>
+      </div>
+    </div>
+    <div class="music-info">
+      <div class="music-title-row">
+        <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="music-track-name">祝你圣诞快乐 · 管弦乐</span>
+      </div>
+      <div class="music-ctrl-row">
+        <button id="btn-music-prev" class="mini-mbtn" title="上一首">⏮</button>
+        <button id="btn-music-toggle" class="mini-mbtn" title="播放 / 暂停">⏸</button>
+        <button id="btn-music-next" class="mini-mbtn" title="下一首">⏭</button>
+        <button id="btn-fire-sfx" class="mini-mbtn active" title="开关壁炉柴火噼啪白噪音">🔥 炉火声</button>
+        <input id="slider-vol" type="range" min="0" max="100" value="78" title="音量" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Camera Preset Dock (Zero Overlap! All 9 Views + Prev/Next Fully Visible!) -->
   <nav id="hud-dock" class="glass hud-el" aria-label="相机机位切换">
-    <button data-cam="hero" class="cam-btn active">🏔️ 全景小镇</button>
-    <button data-cam="train" class="cam-btn">🚂 追随极地特快</button>
-    <button data-cam="tree" class="cam-btn">🎄 巨型圣诞树</button>
-    <button data-cam="window" class="cam-btn">🪟 落地窗壁炉</button>
-    <button data-cam="snowman" class="cam-btn">⛄ 雪人近景</button>
-    <button data-cam="reindeer" class="cam-btn">🦌 驯鹿烟囱</button>
-    <button data-cam="aerial" class="cam-btn">🦅 雪林俯瞰</button>
+    <button id="btn-cam-prev" class="cam-step-btn" title="上一视角 (快捷键 ←)">◀</button>
+    <button data-cam="hero" class="cam-btn active">🏔️ 全景</button>
+    <button data-cam="inside" class="cam-btn">🚪 进屋</button>
+    <button data-cam="window" class="cam-btn">🪟 窗边看雪</button>
+    <button data-cam="rem" class="cam-btn">💙 蕾姆</button>
+    <button data-cam="feast" class="cam-btn">☕ 餐桌贺卡</button>
+    <button data-cam="train" class="cam-btn">🚂 追火车</button>
+    <button data-cam="backyard" class="cam-btn">🔥 后院冰湖</button>
+    <button data-cam="tree" class="cam-btn">🎄 圣诞树</button>
+    <button data-cam="aerial" class="cam-btn">🦅 俯瞰</button>
+    <button id="btn-cam-next" class="cam-step-btn" title="下一视角 (快捷键 →)">▶</button>
   </nav>
 
-  <!-- Floating Minimal HUD Toggle -->
+  <!-- Floating Interactive Toast -->
+  <div id="toast" class="glass" aria-live="polite"></div>
+
+  <!-- Floating Pure View Restore Pill (Only prominent when HUD hidden!) -->
   <button id="btn-hide-hud" class="glass" title="纯净模式 (快捷键 H)">👁️ 纯净</button>
+
+  <!-- Guest Welcome Name-Entry Modal (Shown on Entry or when clicking Guest Badge!) -->
+  <div id="welcome-modal" class="modal hidden">
+    <div class="modal-backdrop" id="welcome-close-bg"></div>
+    <div class="welcome-card glass">
+      <div class="wax-seal">☕</div>
+      <div class="card-kicker">WELCOME TO THE CHRISTMAS CABIN</div>
+      <h2 class="card-title">欢迎来到「饥饿状态的食物」的圣诞小屋</h2>
+      <p class="welcome-sub">
+        屋外飘雪，屋内壁炉正旺，橡木餐桌上已经备好了<strong>烤火鸡圣诞大餐、热气腾腾的现煮咖啡</strong>，还有一封写给你名字的专属圣诞贺卡。
+      </p>
+      <form id="welcome-form" class="welcome-form" autocomplete="off">
+        <label for="input-guest-name" class="welcome-label">请问今晚来做客的你是？（将亲笔写在餐桌贺卡上）</label>
+        <input id="input-guest-name" type="text" maxlength="18" placeholder="输入你的名字或昵称，例如：小明" />
+        <div class="welcome-actions">
+          <button type="submit" class="pill-btn active welcome-primary">🚪 推门入座 · 去餐桌看贺卡</button>
+          <button type="button" id="btn-welcome-outside" class="pill-btn">🏔️ 先在雪地外逛逛</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Personalized Luxury Wax-Sealed Christmas Greeting Card Modal -->
+  <div id="card-modal" class="modal hidden">
+    <div class="modal-backdrop" id="card-close-bg"></div>
+    <div class="card-stage-wrap">
+      <button id="btn-close-card" class="icon-btn card-stage-close" title="关闭贺卡">✕</button>
+
+      <!-- STAGE 1: Sealed Crimson Velvet & Gold-Foil Envelope with Interactive Wax Seal -->
+      <div id="card-envelope-stage" class="envelope-wrapper" role="button" tabindex="0" aria-label="点击火漆印拆开圣诞贺卡">
+        <div class="env-glow"></div>
+        <div class="envelope-body">
+          <div class="env-corner tl">✦</div>
+          <div class="env-corner tr">✦</div>
+          <div class="env-corner bl">✦</div>
+          <div class="env-corner br">✦</div>
+          <div class="env-postmark">
+            <span>NORTH POLE</span>
+            <strong>DEC · 25</strong>
+            <span>极地特快专递</span>
+          </div>
+          <div class="env-ribbon-h"></div>
+          <div class="env-ribbon-v"></div>
+          <div class="env-flap">
+            <div class="env-flap-inner"></div>
+          </div>
+          <div class="env-letter-peek">
+            <span>Merry Christmas · 圣诞夜亲启</span>
+          </div>
+          <button type="button" id="btn-break-seal" class="env-wax-seal" title="点击拆开火漆">
+            <span class="seal-ring">🦌</span>
+          </button>
+          <div class="env-address">
+            <div class="env-kicker">FROM · 饥饿状态的食物的冬日圣诞小屋</div>
+            <div class="env-to-line">致 亲爱的 <span id="env-guest-name">亲爱的朋友</span> 亲启</div>
+            <div class="env-hint">✨ 点击火漆印拆开你的专属圣诞信笺 ✨</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 2: Unsealed Ivory Cotton-Paper Keepsake Card with Unique Copy & Calligraphic Typography -->
+      <div id="card-letter-stage" class="greeting-letter hidden">
+        <div class="letter-paper">
+          <div class="letter-frame-outer"></div>
+          <div class="letter-frame-inner"></div>
+          <div class="letter-ornament-top">❦ ✦ 🎄 ✦ ❦</div>
+          <div class="letter-script-en">Merry Christmas</div>
+          <div class="letter-kicker" id="card-kicker-text">NORTH POLE EXPRESS · NO.01</div>
+
+          <div class="letter-head-row">
+            <h2 class="letter-title">致 <span id="card-guest-name">亲爱的朋友</span></h2>
+            <span class="letter-stamp" id="card-stamp-text">岁岁平安</span>
+          </div>
+          <div class="letter-subtitle" id="card-letter-subtitle">雪落林间，炉火正好</div>
+
+          <div class="letter-body" id="card-letter-body"></div>
+
+          <div class="letter-sign-row">
+            <div class="letter-date">丙午冬月 · 平安夜于雪林木屋</div>
+            <div class="letter-signature" id="card-signature-text">—— 饥饿状态的食物 敬上</div>
+          </div>
+        </div>
+
+        <div class="letter-toolbar glass">
+          <button id="btn-card-reseal" class="pill-btn">✉️ 合上信封</button>
+          <button id="btn-card-rename" class="pill-btn">✏️ 换个名字</button>
+          <button id="btn-card-bgm" class="pill-btn active">🔇 暂停音乐</button>
+          <button id="btn-card-share" class="pill-btn active">🔗 复制专属链接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Christmas Tree Wish & Guestbook Modal -->
+  <div id="wish-modal" class="modal hidden">
+    <div class="modal-backdrop" id="wish-close-bg"></div>
+    <div class="wish-card glass">
+      <div class="modal-head">
+        <div>
+          <h2>🎄 巨型圣诞树 · 平安夜心愿留言墙</h2>
+          <p>写下你的名字和圣诞祝福，立刻挂成一颗发光 3D 挂饰留在 9 米圣诞树上！</p>
+        </div>
+        <button id="btn-close-wish" class="icon-btn" title="关闭留言墙">✕</button>
+      </div>
+
+      <form id="wish-form" class="wish-form" autocomplete="off">
+        <div class="wish-row-top">
+          <input id="wish-name-input" type="text" maxlength="18" placeholder="你的名字（如：小明）" required />
+          <div class="wish-orn-picker" id="wish-orn-picker" role="radiogroup" aria-label="选择圣诞树挂饰">
+            <button type="button" data-orn="apple" class="orn-btn active" title="平安果">🍎</button>
+            <button type="button" data-orn="star" class="orn-btn" title="金星牌">⭐</button>
+            <button type="button" data-orn="stocking" class="orn-btn" title="圣诞袜">🧦</button>
+            <button type="button" data-orn="snowflake" class="orn-btn" title="雪花牌">❄️</button>
+          </div>
+        </div>
+        <div class="wish-row-msg">
+          <textarea id="wish-msg-input" rows="2" maxlength="120" placeholder="写一句圣诞祝福或新年心愿吧…（最多 120 字）" required></textarea>
+          <button type="submit" class="pill-btn tour-accent wish-submit-btn">✨ 挂上圣诞树</button>
+        </div>
+      </form>
+
+      <div class="wish-wall-head">
+        <span>✨ 树上已挂心愿 <strong id="wish-count-badge">0</strong> 条</span>
+        <span class="wish-wall-tip">点击 3D 圣诞树上的发光挂饰也可直接查看留言</span>
+      </div>
+      <div id="wish-list" class="wish-list"></div>
+    </div>
+  </div>
 
   <!-- OptiX 1080p Gallery Modal (Lazy Loaded!) -->
   <div id="gallery-modal" class="modal hidden">
@@ -128,6 +309,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261224v15"></script>
 </body>
 </html>
