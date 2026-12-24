@@ -3281,7 +3281,7 @@ const WISH_LOCAL_KEY = 'christmas_tree_wishes_v1';
 // On the EdgeOne mirror the API is same-origin. On the GitHub Pages mirror it
 // must point at the EdgeOne domain: fill WISH_API_REMOTE once that domain is
 // known, e.g. 'https://christmas-cabin-3d.edgeone.app/api/wishes'.
-const WISH_API_REMOTE = '';
+const WISH_API_REMOTE = 'https://christmas-cabin-3d-e6v.pages.dev/api/wishes';
 const WISH_API = (location.hostname.endsWith('.github.io') && WISH_API_REMOTE)
   ? WISH_API_REMOTE
   : './api/wishes';
