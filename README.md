@@ -1,7 +1,7 @@
 # 冬日林中圣诞小屋 · 3D 实时交互漫游
 
 在线体验（支持手机触控 & 电脑浏览）：
-👉 **https://tjj13736261606-boop.github.io/winter-christmas-cabin-3d/**
+👉 **https://jiejie0932.github.io/winter-christmas-cabin-3d/**
 
 ### 技术与工作流
 - **建筑硬表面**：Sculta 参数化原木小屋（掏空室内腔体 + 大幅透明落地窗 + 高位桁架 + 石砌烟囱 + 复古铸铁路灯）
