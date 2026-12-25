@@ -24,8 +24,8 @@ const SEED_WISHES = [
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '';
   const headers = {
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -84,7 +84,7 @@ export async function onRequest({ request, env }) {
     });
   }
 
-  if (request.method !== 'GET' && request.method !== 'POST') {
+  if (!['GET','POST','DELETE'].includes(request.method)) {
     return jsonResponse(request, 405, { error: 'method_not_allowed' });
   }
 
@@ -96,6 +96,22 @@ export async function onRequest({ request, env }) {
   if (request.method === 'GET') {
     const userWishes = await readUserWishes(kv);
     return jsonResponse(request, 200, { wishes: [...userWishes, ...SEED_WISHES] });
+  }
+
+
+  if (request.method === 'DELETE') {
+    const token = request.headers.get('X-Admin-Token') || '';
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== 'a8f9a35df31c535c3adab37c5d3b02b570e4a51d8e6964b7fcf435579c9aa4f3') {
+      return jsonResponse(request, 401, { error: 'unauthorized' });
+    }
+    let body;
+    try { body = await request.json(); } catch { return jsonResponse(request, 400, { error: 'invalid_json' }); }
+    const userWishes = await readUserWishes(kv);
+    const updated = userWishes.filter((w) => w.id !== body?.id);
+    await kv.put(KV_KEY, JSON.stringify(updated));
+    return jsonResponse(request, 200, { wishes: [...updated, ...SEED_WISHES], deleted: userWishes.length - updated.length });
   }
 
   // POST: add a wish (or deduplicate a re-uploaded local wish by clientId).
