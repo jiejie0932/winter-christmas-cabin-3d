@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>留言管理 · 圣诞小屋</title>
+<style>body{font-family:system-ui,sans-serif;background:#101827;color:#eee;margin:0;padding:16px}
+h1{font-size:20px}.card{background:#1b2740;border-radius:12px;padding:12px 14px;margin:10px 0}
+.meta{color:#9fb3d9;font-size:13px}button{background:#c0392b;color:#fff;border:0;border-radius:8px;padding:6px 14px;float:right}
+input{padding:10px;border-radius:8px;border:1px solid #445;width:65%;background:#0b1220;color:#eee}
+#login button{background:#2e7d32;float:none;margin-left:8px;padding:10px 16px}</style></head><body>
+<h1>🎄 留言管理</h1>
+<div id="login"><input id="pw" type="password" placeholder="管理密码"><button onclick="enter()">进入</button>
+<p id="err" style="color:#f88"></p></div>
+<div id="list"></div>
+<script>
+let token=sessionStorage.getItem('adminToken')||'';
+async function load(){
+  const r=await fetch('/api/wishes');const d=await r.json();
+  document.getElementById('list').innerHTML=d.wishes.map(w=>
+   `<div class="card"><button onclick="del('${w.id}')">删除</button>
+    <b>${esc(w.name)}</b> <span class="meta">${esc(w.createdAt)} · ${esc(w.ornament)}</span>
+    <p>${esc(w.message)}</p></div>`).join('')||'<p>暂无留言</p>';
+}
+function esc(s){const e=document.createElement('div');e.textContent=s??'';return e.innerHTML}
+async function del(id){
+  if(!confirm('确定删除这条留言？'))return;
+  const r=await fetch('/api/wishes',{method:'DELETE',headers:{'Content-Type':'application/json','X-Admin-Token':token},body:JSON.stringify({id})});
+  if(r.status===401){alert('密码不对');return}
+  load();
+}
+async function enter(){
+  token=document.getElementById('pw').value;
+  const r=await fetch('/api/wishes',{method:'DELETE',headers:{'Content-Type':'application/json','X-Admin-Token':token},body:JSON.stringify({id:'__probe__'})});
+  if(r.status===401){document.getElementById('err').textContent='密码不对';return}
+  sessionStorage.setItem('adminToken',token);
+  document.getElementById('login').style.display='none';load();
+}
+if(token){document.getElementById('login').style.display='none';load()}
+</script></body></html>
