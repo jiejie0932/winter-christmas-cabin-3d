@@ -8,6 +8,8 @@
 // =====================================================================
 
 const KV_KEY = 'wishes_v1';
+// Wishes the owner removed on 2026-12-25; filtered out and purged from KV on read.
+const REMOVED_WISH_IDS = new Set(['wish-1798212819920-2ln3uw']);
 const MAX_STORED_WISHES = 500;
 const ALLOWED_ORNAMENTS = ['apple', 'star', 'stocking', 'snowflake'];
 const ALLOWED_ORIGIN = 'https://jiejie0932.github.io';
@@ -58,7 +60,12 @@ async function readUserWishes(kv) {
   try {
     const raw = await kv.get(KV_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const kept = parsed.filter((w) => !REMOVED_WISH_IDS.has(w && w.id));
+    if (kept.length !== parsed.length) {
+      try { await kv.put(KV_KEY, JSON.stringify(kept)); } catch { /* display filter still applies */ }
+    }
+    return kept;
   } catch {
     return [];
   }
